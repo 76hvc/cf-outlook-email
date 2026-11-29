@@ -280,7 +280,14 @@ wrangler.toml            deploy config (used by wrangler and Workers Builds)
 
 - [ ] 🔔 More push channels (WeCom / DingTalk etc.)
 
-> ⚠️ Due to Cloudflare Workers platform limits, the following are not feasible: IMAP (Gmail / QQ / 163 and other non-Microsoft mailboxes), SMTP forwarding, HTTP/SOCKS5 proxy.
+> ⚠️ **Outlook / Hotmail / Live only for now** (via Microsoft Graph). Status of everything else:
+>
+> | Mailbox | Supported | Why |
+> |---------|:---------:|-----|
+> | **Gmail** | 🔶 feasible, **not implemented** | Google ships a REST API (Gmail API) that Workers can call; this project simply only has a Microsoft Graph adapter |
+> | QQ / 163 / corporate IMAP-only | ❌ | They expose IMAP/SMTP. This app is a stateless request model, which does not suit long-lived IMAP sessions |
+> | SMTP forwarding / HTTP(S) proxy | ❌ | Workers has no outbound delivery path and cannot act as a general proxy |
+
 
 ## ⚠️ Disclaimer
 

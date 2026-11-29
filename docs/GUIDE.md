@@ -541,11 +541,19 @@ curl -X POST https://login.microsoftonline.com/common/oauth2/v2.0/token \
 
 ---
 
+## 支持的邮箱范围
+
+| 邮箱 | 状态 | 说明 |
+|------|------|------|
+| Outlook / Hotmail / Live | ✅ 支持 | 走 Microsoft Graph API |
+| Gmail | 🔶 可行，未实现 | Google 有官方 REST API（`gmail.googleapis.com`），Workers 可以正常调用。缺的是本项目的 Gmail 适配层：OAuth 换 token 走 `oauth2.googleapis.com/token`（需要 client_secret）、列表用 `users.messages.list`、正文是 base64url MIME 需要解析、文件夹概念其实是 label（`INBOX` / `SPAM` / `TRASH`）、分页用 `pageToken` 而不是 `skip` |
+| QQ / 163 / 企业邮箱 | ❌ 不支持 | 基本只开放 IMAP/SMTP。本项目每次请求新建会话，不适合 IMAP 长连接；免费层 10ms CPU 也扛不住 IMAP 握手 |
+| SMTP 转发 / HTTP(S) 代理 | ❌ 不支持 | Workers 没有出站投递通道，也不能当通用代理 |
+
 ## 暂不支持的功能
 
-- **IMAP 邮件读取** — Workers 不支持 TCP 长连接，已由 Graph API 替代
+- **Gmail / 其他邮箱** — 见上表，属于「未实现」而非「做不到」
 - **refresh_token 加密** — 当前明文存储在 D1（TODO）
-- **邮件附件下载** — 仅显示附件标识
 - **邮件缓存** — 每次实时获取，不缓存到数据库
 
 ---

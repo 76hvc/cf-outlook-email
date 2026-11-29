@@ -284,7 +284,14 @@ wrangler.toml            部署配置（wrangler 与 Workers Builds 共用）
 
 - [ ] 🔔 更多推送渠道（企业微信 / 钉钉等）
 
-> ⚠️ 受 Cloudflare Workers 平台限制，以下功能无法实现：IMAP（Gmail / QQ / 163 等非微软邮箱）、SMTP 转发、HTTP/SOCKS5 代理。
+> ⚠️ **目前只支持 Outlook / Hotmail / Live**（走 Microsoft Graph API）。其他邮箱的现状：
+>
+> | 邮箱 | 能否支持 | 原因 |
+> |------|:--------:|------|
+> | **Gmail** | 🔶 技术上可以，**尚未实现** | Google 有官方 REST API（Gmail API），Workers 完全能调；只是本项目只写了 Microsoft Graph 的适配层 |
+> | QQ / 163 / 企业邮箱等 | ❌ | 大多只开放 IMAP/SMTP。本项目是无状态请求模型，每次请求新建会话，不适合 IMAP 长连接 |
+> | SMTP 转发 / HTTP(S) 代理 | ❌ | Workers 没有出站投递通道，也无法提供通用代理 |
+
 
 ## ⚠️ 免责声明
 
