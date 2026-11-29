@@ -323,7 +323,10 @@ Gmail 走 Google 官方 REST API，不需要 IMAP。需要你自己注册一个 
 
 1. [Google Cloud Console](https://console.cloud.google.com/) → 新建项目（或选已有的）
 2. **API 和服务 → 库** → 搜 `Gmail API` → 启用
-3. **API 和服务 → OAuth 同意屏幕** → 类型选「外部」→ 填应用名 → 在「测试用户」里加上你自己的 Gmail 地址
+3. **Google Auth Platform → 受众**（老版本：「API 和服务 → OAuth 同意屏幕」）→ 用户类型选 **外部（External）** → 填应用名 → 在「测试用户」里加上你自己的 Gmail 地址
+
+   > ⚠️ 用户类型必须选**外部**。如果只能选「内部」，或授权时报 `403 org_internal`，
+   > 说明这个项目属于某个 Google Workspace 组织 —— 见[常见错误](#gmail-授权报-403-org_internal只能在所属组织内使用)。
 
 **2. 创建 OAuth 客户端**
 
@@ -735,6 +738,41 @@ Worker 已经更新了，你点刷新拿到的还是旧的 JS，看起来就像"
 
 > 面板现在**切回浏览器标签页会自动刷新**（15 秒内不重复触发，且只在没有打开邮件详情时），
 > 发完测试邮件直接切回来即可。
+
+### Gmail 授权报 403 `org_internal`（「只能在所属组织内使用」）
+
+授权页直接显示：
+
+```
+禁止访问：“<项目名>” 只能在所属组织内使用
+错误 403： org_internal
+```
+
+**原因**：OAuth 同意屏幕的**用户类型**是「内部（Internal）」，只允许该 Google Workspace 组织内的账号。个人 Gmail（如 `xxx@gmail.com`）不在其中，必然被拒。
+
+**修法**（两种，任选）：
+
+**A. 把用户类型改成「外部」**（推荐，改一次就好）
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → 选你的项目
+2. 左侧 **Google Auth Platform → 受众**（老版本叫「API 和服务 → OAuth 同意屏幕」）
+3. **用户类型** 点「修改」→ 选 **外部（External）** → 保存
+4. 同一个页面 → **测试用户** → **添加用户** → 填你要授权的 Gmail 地址（例如 `ee7368580@gmail.com`）
+5. 重新运行 `pnpm run google:token`
+
+> 注意：内部 → 外部可以改；反过来不行。如果这个项目属于公司 Workspace 且你没有管理员权限，走 B。
+
+**B. 换一个项目重新建客户端**
+
+用一个**个人 Google 账号**新建 Cloud 项目（不要挂在 Workspace 组织下）→ 启用 Gmail API → 创建「桌面应用」OAuth 客户端 → 下载 JSON → 重新跑脚本。个人账号建的项目默认就是「外部」用户类型。
+
+#### 顺带解决 refresh_token 7 天失效
+
+同意屏幕处于「测试」状态时，发的 refresh_token **7 天后必然失效**。要长期用：
+
+**Google Auth Platform → 受众** → **发布状态 → 发布应用（In production）**。
+
+Gmail 属于受限权限（restricted scope），正式发布理论上要 Google 审核；但**自己用**可以先点发布，授权时会看到「未验证应用」提示，点「高级 → 继续前往」即可，refresh_token 就不再 7 天过期。
 
 ### 邮件里的图片不显示
 

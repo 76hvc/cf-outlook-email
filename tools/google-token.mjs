@@ -212,7 +212,9 @@ function startServer(portIndex = 0) {
     console.log(`\n[google-token] 本地回调已启动：${redirectUri}`);
     console.log('[google-token] 正在打开浏览器；没弹出就手动打开下面的链接：\n');
     console.log(authUrl);
-    console.log('\n[google-token] 等待授权…（5 分钟超时）\n');
+    console.log('\n[google-token] 等待授权…（5 分钟超时）');
+    console.log('[google-token] 若授权页报 403 org_internal（「只能在所属组织内使用」）：');
+    console.log('  Google Auth Platform → 受众(Audience) → 用户类型改成「外部」，并把你的 Gmail 加进测试用户。\n');
     if (!NO_OPEN) openBrowser(authUrl);
   });
 
