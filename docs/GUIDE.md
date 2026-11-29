@@ -330,15 +330,29 @@ Gmail 走 Google 官方 REST API，不需要 IMAP。需要你自己注册一个 
 **API 和服务 → 凭据 → 创建凭据 → OAuth 客户端 ID**，类型选 **桌面应用**。
 记下 **Client ID** 和 **Client Secret**（Secret 不是真正的机密，但 Google 换 token 时必须带）。
 
-**3. 换 refresh_token（用官方 Playground 最快）**
+**3. 换 refresh_token（用仓库自带脚本）**
 
-1. 打开 <https://developers.google.com/oauthplayground>
-2. 右上角**齿轮** → 勾 **Use your own OAuth credentials** → 填入上一步的 Client ID / Secret
-3. 左侧列表找到 **Gmail API v1**，勾选 `https://mail.google.com/`（要**删除邮件**权限就勾这个；只读可以用 `https://www.googleapis.com/auth/gmail.readonly`）
-4. 点 **Authorize APIs** → 登录你的 Gmail → 同意
-5. 点 **Exchange authorization code for tokens** → 复制返回里的 **Refresh token**
+桌面（installed）类型的客户端只能回调到 `http://localhost`，所以**用不了 Google 官方的 OAuth Playground**（它的回调地址不是 loopback）。用仓库里的脚本：
 
-> 注意：Playground 拿到的 refresh_token 在测试模式下 7 天后会失效。想长期用，把 OAuth 同意屏幕的「发布状态」从**测试**改成**已发布**（不需要审核，因为只是自己的账号）。
+```bash
+pnpm run google:token -- "F:\client_secret_xxxx.json"
+```
+
+脚本会：
+
+1. 读你从 Cloud Console 下载的 `client_secret_*.json`（不给路径就在当前目录自动找）
+2. 在 `http://localhost:8765/` 起一个本地回调，并自动打开授权页（带 PKCE、`access_type=offline`、`prompt=consent`，保证拿到 refresh_token）
+3. 你登录并同意后，用授权码换 token，**当场调一次 Gmail API 验证**，然后打印 refresh_token
+
+只检查配置、不启动服务器：
+
+```bash
+pnpm run google:token -- "F:\client_secret_xxxx.json" --check
+```
+
+> - 如果浏览器报 `redirect_uri_mismatch`，去 Cloud Console 给这个客户端加上 `http://localhost:8765/` 再重试。
+> - refresh_token 在「测试」发布状态下 **7 天后会失效**。想长期用，把 OAuth 同意屏幕的「发布状态」从**测试**改成**已发布**（自己的账号不需要审核）。
+> - 如果你用的是 **Web** 类型客户端（不是桌面），重定向地址必须已登记；那种情况下 Playground 也行：齿轮里勾 `Use your own OAuth credentials`，并把 `https://developers.google.com/oauthplayground` 加进回调列表。
 
 **4. 填进面板**
 

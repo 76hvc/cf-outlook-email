@@ -12,6 +12,7 @@
     "build": "node tools/build-schema.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "deploy": "wrangler deploy",
     "deploy:cf": "node tools/cf-deploy.mjs",
+    "google:token": "node tools/google-token.mjs",
     "db:migrate": "wrangler d1 migrations apply outlook-email-db --remote",
     "db:migrate:local": "wrangler d1 migrations apply outlook-email-db --local",
     "test": "vitest run"
