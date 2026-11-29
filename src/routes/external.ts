@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import type { Env, AccountRow } from '../types';
 import { first, query, run } from '../db';
 import { ok, fail } from '../response';
-import { getAccessToken, fetchEmails } from '../graph';
+import { listMail } from '../mailbox';
+import { acquireToken, providerOf } from '../token';
 import { timingSafeEqual } from '../utils/crypto';
 import { parseAccountPayload, MAX_IMPORT_ITEMS } from '../utils/accountImport';
 import { importAccounts, resolveGroupId } from '../importAccounts';
@@ -49,12 +50,13 @@ external.get('/emails', async (c) => {
   if (!acc) return fail('NOT_FOUND', '账号不存在', 404);
   if (acc.status === 'disabled') return fail('DISABLED', '该账号已停用', 400);
 
-  const tok = await getAccessToken(acc.client_id, acc.refresh_token);
+  const tok = await acquireToken(c.env.DB, acc);
   if (!tok.token) {
     await run(c.env.DB, "UPDATE accounts SET status = 'error', updated_at = CURRENT_TIMESTAMP WHERE id = ?", [acc.id]);
     return fail('TOKEN_FAILED', tok.error?.message || 'Token 获取失败', 502);
   }
-  // Persist a rotated refresh_token if Microsoft issued one
+  // Persist a rotated refresh_token if the provider issued one (Microsoft does,
+  // Google never rotates)
   if (tok.newRefreshToken && tok.newRefreshToken !== acc.refresh_token) {
     await run(
       c.env.DB,
@@ -66,23 +68,21 @@ external.get('/emails', async (c) => {
     await run(c.env.DB, "UPDATE accounts SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE id = ?", [acc.id]);
   }
 
-  const result = await fetchEmails(tok.token, { folder, top, skip: 0, keyword, includeBody });
+  const google = providerOf(acc) === 'google';
+  const result = await listMail(acc, tok.token, { folder, top, skip: 0, keyword, includeBody });
   if (result.error) return fail('GRAPH_ERROR', result.error.message, 502);
 
-  const items = (result.items ?? []).map((e) => ({
+  const items = result.items.map((e) => ({
     id: e.id,
-    subject: e.subject ?? '(无主题)',
-    from: {
-      name: e.from?.emailAddress?.name ?? '',
-      address: e.from?.emailAddress?.address ?? '',
-    },
+    subject: e.subject || '(无主题)',
+    from: { name: e.from.name, address: e.from.address },
     receivedDateTime: e.receivedDateTime,
-    bodyPreview: e.bodyPreview ?? '',
+    bodyPreview: e.bodyPreview,
     ...(includeBody ? { body: e.body?.content ?? '' } : {}),
     isRead: e.isRead,
   }));
 
-  return ok({ email, folder, count: items.length, hasMore: result.hasMore ?? false, items });
+  return ok({ email, folder, count: items.length, hasMore: result.hasMore, items });
 });
 
 // GET /api/external/accounts?status=&keyword=&limit=

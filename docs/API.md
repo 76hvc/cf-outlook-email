@@ -28,7 +28,7 @@ GET /api/external/emails
 | 参数 | 必填 | 说明 |
 |------|:----:|------|
 | `email` | ✅ | 要查询的邮箱地址（必须是后台已添加的账号） |
-| `folder` | ❌ | `inbox`(默认) / `junkemail` / `deleteditems` / `all`（收件箱+垃圾箱合并，**取验证码建议用这个**） |
+| `folder` | ❌ | `inbox`(默认) / `junkemail` / `deleteditems` / `all`（收件箱+垃圾箱合并，**取验证码建议用这个**）。Gmail 账号会自动映射成 `INBOX` / `SPAM` / `TRASH`，也可以直接传 Gmail 的标签 ID |
 | `top` | ❌ | 返回条数，默认 10，最大 50 |
 | `keyword` | ❌ | 搜索关键词 |
 | `includeBody` | ❌ | 传 `1` 时每封邮件额外返回 `body` 字段（完整纯文本正文，不截断） |

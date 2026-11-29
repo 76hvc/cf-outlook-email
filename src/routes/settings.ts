@@ -18,7 +18,7 @@ settings.get('/', async (c) => {
     // Mask sensitive values
     if (row.key === 'login_password_hash') {
       data['login_password'] = '******';
-    } else if (row.key === 'gptmail_api_key' || row.key === 'telegram_bot_token') {
+    } else if (row.key === 'gptmail_api_key' || row.key === 'telegram_bot_token' || row.key === 'google_client_secret') {
       data[row.key] = row.value ? maskToken(row.value) : '';
     } else {
       // external_api_key is returned in full so the admin can copy it (page is behind login)
@@ -115,6 +115,25 @@ settings.put('/', async (c) => {
       [body.gptmail_api_key.trim()]
     );
     updated.push('GPTMail API Key');
+  }
+
+  // Google OAuth app credentials (Gmail accounts need both; the secret is
+  // required by Google's token endpoint). Skip a masked secret left untouched.
+  if (body.google_client_id !== undefined) {
+    await run(
+      c.env.DB,
+      `INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('google_client_id', ?, CURRENT_TIMESTAMP)`,
+      [String(body.google_client_id).trim()]
+    );
+    updated.push('Google Client ID');
+  }
+  if (body.google_client_secret !== undefined && !String(body.google_client_secret).includes('*')) {
+    await run(
+      c.env.DB,
+      `INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('google_client_secret', ?, CURRENT_TIMESTAMP)`,
+      [String(body.google_client_secret).trim()]
+    );
+    updated.push('Google Client Secret');
   }
 
   // Update site title

@@ -280,11 +280,12 @@ wrangler.toml            deploy config (used by wrangler and Workers Builds)
 
 - [ ] 🔔 More push channels (WeCom / DingTalk etc.)
 
-> ⚠️ **Outlook / Hotmail / Live only for now** (via Microsoft Graph). Status of everything else:
+> **Supported mailboxes**:
 >
-> | Mailbox | Supported | Why |
-> |---------|:---------:|-----|
-> | **Gmail** | 🔶 feasible, **not implemented** | Google ships a REST API (Gmail API) that Workers can call; this project simply only has a Microsoft Graph adapter |
+> | Mailbox | Status | Notes |
+> |---------|:------:|-------|
+> | **Outlook / Hotmail / Live** | ✅ | Microsoft Graph API, full feature set |
+> | **Gmail / Google Workspace** | ✅ | Gmail API: read, search, delete (to trash), attachment download, label switching. **No sending or label moves**; 30 messages per page. Needs Google OAuth credentials under Settings — see the [guide](./docs/GUIDE.md) |
 > | QQ / 163 / corporate IMAP-only | ❌ | They expose IMAP/SMTP. This app is a stateless request model, which does not suit long-lived IMAP sessions |
 > | SMTP forwarding / HTTP(S) proxy | ❌ | Workers has no outbound delivery path and cannot act as a general proxy |
 

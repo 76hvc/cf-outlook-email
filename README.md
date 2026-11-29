@@ -284,11 +284,12 @@ wrangler.toml            部署配置（wrangler 与 Workers Builds 共用）
 
 - [ ] 🔔 更多推送渠道（企业微信 / 钉钉等）
 
-> ⚠️ **目前只支持 Outlook / Hotmail / Live**（走 Microsoft Graph API）。其他邮箱的现状：
+> **支持的邮箱**：
 >
-> | 邮箱 | 能否支持 | 原因 |
-> |------|:--------:|------|
-> | **Gmail** | 🔶 技术上可以，**尚未实现** | Google 有官方 REST API（Gmail API），Workers 完全能调；只是本项目只写了 Microsoft Graph 的适配层 |
+> | 邮箱 | 状态 | 说明 |
+> |------|:----:|------|
+> | **Outlook / Hotmail / Live** | ✅ | Microsoft Graph API，功能最全 |
+> | **Gmail / Google Workspace** | ✅ | Gmail API。读取、搜索、删除（移入回收站）、附件下载、标签切换都支持；**不支持发信和移动标签**，单页最多 30 封。需要在「系统设置」填 Google OAuth 凭据，见[教程](./docs/GUIDE.md#添加-gmail-账号) |
 > | QQ / 163 / 企业邮箱等 | ❌ | 大多只开放 IMAP/SMTP。本项目是无状态请求模型，每次请求新建会话，不适合 IMAP 长连接 |
 > | SMTP 转发 / HTTP(S) 代理 | ❌ | Workers 没有出站投递通道，也无法提供通用代理 |
 

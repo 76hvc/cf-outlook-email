@@ -751,9 +751,37 @@ function searchAccounts(keyword) {
 
 var THUNDERBIRD_CLIENT_ID = '9e5f94bc-e8a4-4e73-b8be-63364c29d753';
 
+// Microsoft-only blocks are hidden for Gmail; the Client ID default (Thunderbird)
+// must not be carried over to a Google account.
+function onProviderChange() {
+  const provider = document.getElementById('mAccProvider').value;
+  const ms = document.getElementById('msAuthBlocks');
+  const g = document.getElementById('googleHint');
+  const cid = document.getElementById('mAccClientId');
+  if (ms) ms.style.display = provider === 'google' ? 'none' : '';
+  if (g) g.style.display = provider === 'google' ? '' : 'none';
+  if (!cid) return;
+  if (provider === 'google' && cid.value === THUNDERBIRD_CLIENT_ID) cid.value = '';
+  if (provider !== 'google' && !cid.value.trim()) cid.value = THUNDERBIRD_CLIENT_ID;
+}
+
 function showAddAccountModal() {
   const guideLink = `<a href="https://github.com/76hvc/cf-outlook-email/blob/main/docs/GUIDE.md#自己注册-azure-应用" target="_blank">${t('部署教程')}</a>`;
   showModal(t('添加账号'), `
+    <div class="form-group">
+      <label class="form-label">${t('邮箱类型')}</label>
+      <select class="form-select" id="mAccProvider" onchange="onProviderChange()">
+        <option value="microsoft">${t('Outlook / Hotmail / Live')}</option>
+        <option value="google">${t('Gmail / Google Workspace')}</option>
+      </select>
+    </div>
+    <div id="googleHint" style="display:none;background:var(--primary-bg);border:1px solid var(--border-focus);border-radius:10px;padding:14px;margin-bottom:16px">
+      <div style="font-size:13px;color:var(--primary);margin-bottom:8px;font-weight:550">${t('Gmail 账号怎么填')}</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.7">
+        ${t('① 在 Google Cloud 打开 Gmail API，创建 OAuth 客户端（类型选「桌面应用」），拿到 Client ID 和 Client Secret<br>② 用 OAuth 授权拿到 refresh_token（官方 OAuth Playground 最快）<br>③ Client Secret 填在「系统设置 → Google OAuth」，这里填邮箱 + Client ID + refresh_token')}
+      </div>
+    </div>
+    <div id="msAuthBlocks">
     <div style="background:var(--primary-bg);border:1px solid var(--border-focus);border-radius:10px;padding:14px;margin-bottom:16px">
       <div style="font-size:13px;color:var(--primary);margin-bottom:8px;font-weight:550">${t('快捷方式：一键授权 Outlook 邮箱')}</div>
       <div style="display:flex;gap:8px;align-items:center">
@@ -776,6 +804,7 @@ function showAddAccountModal() {
         <button class="btn btn-primary btn-sm" type="button" onclick="exchangeManualCode(this)" style="white-space:nowrap">${t('③ 获取 Token')}</button>
       </div>
     </div>
+    </div>
     <div class="form-group"><label class="form-label">${t('邮箱')}</label><input class="form-input" id="mAccEmail" placeholder="example@outlook.com"></div>
     <div class="form-group">
       <label class="form-label">Client ID</label>
@@ -794,6 +823,7 @@ function showAddAccountModal() {
     <div class="form-group"><label class="form-label">${t('分组')}</label><select class="form-select" id="mAccGroup">${state.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></div>
     <div class="form-group"><label class="form-label">${t('备注')}</label><input class="form-input" id="mAccRemark"></div>
   `, async () => {
+    const provider = document.getElementById('mAccProvider').value;
     const body = {
       email: document.getElementById('mAccEmail').value.trim(),
       client_id: document.getElementById('mAccClientId').value.trim(),
@@ -801,8 +831,10 @@ function showAddAccountModal() {
       password: document.getElementById('mAccPwd').value,
       group_id: parseInt(document.getElementById('mAccGroup').value),
       remark: document.getElementById('mAccRemark').value,
+      provider,
     };
-    if (!body.email || !body.client_id || !body.refresh_token) {
+    // A Gmail account may inherit the deployment-wide Client ID from settings
+    if (!body.email || !body.refresh_token || (provider !== 'google' && !body.client_id)) {
       toast(t('邮箱、Client ID、Refresh Token 不能为空'), 'error'); return false;
     }
     const res = await api('/accounts', { method: 'POST', body: JSON.stringify(body) });
@@ -1845,6 +1877,15 @@ async function renderSettings(el) {
         <input class="form-input" id="sApiKey" placeholder="${t('输入 API Key')}">
       </div>
       <div class="form-group">
+        <label class="form-label">${t('Google Client ID (Gmail 用)')}</label>
+        <input class="form-input" id="sGoogleClientId" value="${esc(settings.google_client_id || '')}" placeholder="${t('来自 Google Cloud 的 OAuth 客户端 ID')}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">${t('Google Client Secret (Gmail 用，当前: {v})', { v: esc(settings.google_client_secret || t('未设置')) })}</label>
+        <input class="form-input" id="sGoogleClientSecret" placeholder="${t('留空不修改')}">
+        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.6">${t('Gmail 换 token 必须带 Client Secret（Google 的要求），所有 Gmail 账号共用这一份。')}</div>
+      </div>
+      <div class="form-group">
         <label class="form-label">${t('站点标题')}</label>
         <input class="form-input" id="sSiteTitle" value="${esc(settings.site_title || t('Outlook 邮件管理'))}">
       </div>
@@ -2017,9 +2058,13 @@ async function saveSettings() {
   const pwd = document.getElementById('sPassword').value.trim();
   const apiKey = document.getElementById('sApiKey').value.trim();
   const title = document.getElementById('sSiteTitle').value.trim();
+  const gid = document.getElementById('sGoogleClientId')?.value.trim();
+  const gsecret = document.getElementById('sGoogleClientSecret')?.value.trim();
   if (pwd) body.login_password = pwd;
   if (apiKey) body.gptmail_api_key = apiKey;
   if (title) body.site_title = title;
+  if (gid !== undefined && gid !== (state.settings?.google_client_id || '')) body.google_client_id = gid;
+  if (gsecret) body.google_client_secret = gsecret;
 
   if (Object.keys(body).length === 0) { toast(t('没有需要更新的设置'), 'error'); return; }
   const res = await api('/settings', { method: 'PUT', body: JSON.stringify(body) });

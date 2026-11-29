@@ -1,6 +1,7 @@
 import type { Env, AccountRow } from './types';
 import { query, first, run } from './db';
-import { getAccessToken, fetchEmails } from './graph';
+import { listMail } from './mailbox';
+import { acquireToken } from './token';
 import { sendTelegramMessage, escapeHtml } from './telegram';
 
 // Hard cap per run: each account = 1 subrequest (token refresh); free plan allows 50/invocation
@@ -57,7 +58,7 @@ export async function runTokenRefresh(env: Env, opts: { force?: boolean } = {}):
   let ok = 0;
   let fail = 0;
   for (const acc of accounts) {
-    const res = await getAccessToken(acc.client_id, acc.refresh_token);
+    const res = await acquireToken(db, acc);
     if (res.token) {
       ok++;
       const newToken = res.newRefreshToken && res.newRefreshToken !== acc.refresh_token ? res.newRefreshToken : acc.refresh_token;
@@ -123,7 +124,7 @@ export async function runEmailPush(env: Env, opts: { force?: boolean } = {}): Pr
   let sent = 0;
   let failedAccounts = 0;
   for (const acc of accounts) {
-    const tok = await getAccessToken(acc.client_id, acc.refresh_token);
+    const tok = await acquireToken(db, acc);
     if (!tok.token) {
       failedAccounts++;
       continue;
@@ -136,8 +137,8 @@ export async function runEmailPush(env: Env, opts: { force?: boolean } = {}): Pr
     );
     const watermark = stateRow?.last_pushed_at || '';
 
-    const list = await fetchEmails(tok.token, { folder: 'inbox', top: 10 });
-    if (list.error || !list.items) {
+    const list = await listMail(acc, tok.token, { folder: 'inbox', top: 10 });
+    if (list.error || !list.items.length) {
       failedAccounts++;
       continue;
     }
@@ -162,7 +163,7 @@ export async function runEmailPush(env: Env, opts: { force?: boolean } = {}): Pr
 
     let newWatermark = watermark;
     for (const m of fresh) {
-      const fromAddr = m.from?.emailAddress?.address || '未知发件人';
+      const fromAddr = m.from?.address || '未知发件人';
       const text =
         `📬 <b>${escapeHtml(acc.email)}</b>\n` +
         `发件人: ${escapeHtml(fromAddr)}\n` +

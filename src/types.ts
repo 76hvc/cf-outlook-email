@@ -24,6 +24,9 @@ export interface GroupRow {
   updated_at: string;
 }
 
+// Which backend serves an account
+export type AccountProvider = 'microsoft' | 'google';
+
 export interface AccountRow {
   id: number;
   email: string;
@@ -33,6 +36,8 @@ export interface AccountRow {
   group_id: number;
   remark: string;
   status: string;
+  // Added by migration 0004; absent rows read as undefined -> microsoft
+  provider?: AccountProvider;
   created_at: string;
   updated_at: string;
 }

@@ -315,6 +315,43 @@ https://outlook-email.你的用户名.workers.dev
 
 ---
 
+### 添加 Gmail 账号
+
+Gmail 走 Google 官方 REST API，不需要 IMAP。需要你自己注册一个 Google OAuth 应用（一次性，约 5 分钟）。
+
+**1. 建应用、开 API**
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → 新建项目（或选已有的）
+2. **API 和服务 → 库** → 搜 `Gmail API` → 启用
+3. **API 和服务 → OAuth 同意屏幕** → 类型选「外部」→ 填应用名 → 在「测试用户」里加上你自己的 Gmail 地址
+
+**2. 创建 OAuth 客户端**
+
+**API 和服务 → 凭据 → 创建凭据 → OAuth 客户端 ID**，类型选 **桌面应用**。
+记下 **Client ID** 和 **Client Secret**（Secret 不是真正的机密，但 Google 换 token 时必须带）。
+
+**3. 换 refresh_token（用官方 Playground 最快）**
+
+1. 打开 <https://developers.google.com/oauthplayground>
+2. 右上角**齿轮** → 勾 **Use your own OAuth credentials** → 填入上一步的 Client ID / Secret
+3. 左侧列表找到 **Gmail API v1**，勾选 `https://mail.google.com/`（要**删除邮件**权限就勾这个；只读可以用 `https://www.googleapis.com/auth/gmail.readonly`）
+4. 点 **Authorize APIs** → 登录你的 Gmail → 同意
+5. 点 **Exchange authorization code for tokens** → 复制返回里的 **Refresh token**
+
+> 注意：Playground 拿到的 refresh_token 在测试模式下 7 天后会失效。想长期用，把 OAuth 同意屏幕的「发布状态」从**测试**改成**已发布**（不需要审核，因为只是自己的账号）。
+
+**4. 填进面板**
+
+1. 「系统设置」→ 填 **Google Client ID** 和 **Google Client Secret** → 保存（所有 Gmail 账号共用这一份）
+2. 「邮箱账号」→ **添加账号** → 邮箱类型选 **Gmail / Google Workspace**
+3. 填邮箱地址、Client ID（可留空，留空就用系统设置里那份）、Refresh Token → 保存
+
+保存后可以点「测试」验证；读邮件、删邮件、看附件、切标签都和 Outlook 账号一样。
+
+> 已知差异：Gmail 账号**不能发信**、不能把邮件移动到别的标签；列表单页最多 30 封（受 Workers 子请求预算限制）。
+
+---
+
 ## 本地开发
 
 如果想先在本地试试再部署：
@@ -545,8 +582,8 @@ curl -X POST https://login.microsoftonline.com/common/oauth2/v2.0/token \
 
 | 邮箱 | 状态 | 说明 |
 |------|------|------|
-| Outlook / Hotmail / Live | ✅ 支持 | 走 Microsoft Graph API |
-| Gmail | 🔶 可行，未实现 | Google 有官方 REST API（`gmail.googleapis.com`），Workers 可以正常调用。缺的是本项目的 Gmail 适配层：OAuth 换 token 走 `oauth2.googleapis.com/token`（需要 client_secret）、列表用 `users.messages.list`、正文是 base64url MIME 需要解析、文件夹概念其实是 label（`INBOX` / `SPAM` / `TRASH`）、分页用 `pageToken` 而不是 `skip` |
+| Outlook / Hotmail / Live | ✅ 支持 | 走 Microsoft Graph API，功能最全 |
+| Gmail / Google Workspace | ✅ 支持 | 走 Gmail API：读取、搜索、删除（移入回收站）、附件下载、标签切换。**不支持发信/移动标签**，单页上限 30 封（每封要单独取元数据，受子请求预算限制）。配置方法见上文「添加 Gmail 账号」 |
 | QQ / 163 / 企业邮箱 | ❌ 不支持 | 基本只开放 IMAP/SMTP。本项目每次请求新建会话，不适合 IMAP 长连接；免费层 10ms CPU 也扛不住 IMAP 握手 |
 | SMTP 转发 / HTTP(S) 代理 | ❌ 不支持 | Workers 没有出站投递通道，也不能当通用代理 |
 

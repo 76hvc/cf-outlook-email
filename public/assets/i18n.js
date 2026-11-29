@@ -335,6 +335,18 @@ var I18N_EN = {
   '显示图片': 'Show images',
   '已加载远程图片': 'Remote images loaded',
   '更新于': 'updated',
+  '邮箱类型': 'Mailbox type',
+  'Outlook / Hotmail / Live': 'Outlook / Hotmail / Live',
+  'Gmail / Google Workspace': 'Gmail / Google Workspace',
+  'Gmail 账号怎么填': 'How to add a Gmail account',
+  '① 在 Google Cloud 打开 Gmail API，创建 OAuth 客户端（类型选「桌面应用」），拿到 Client ID 和 Client Secret<br>② 用 OAuth 授权拿到 refresh_token（官方 OAuth Playground 最快）<br>③ Client Secret 填在「系统设置 → Google OAuth」，这里填邮箱 + Client ID + refresh_token':
+    '1) Enable the Gmail API in Google Cloud, create an OAuth client (type "Desktop app") and note the Client ID and Client Secret<br>2) Obtain a refresh_token via OAuth (the official OAuth Playground is quickest)<br>3) Put the Client Secret under Settings -> Google OAuth, then fill in email + Client ID + refresh_token here',
+  'Google Client ID (Gmail 用)': 'Google Client ID (for Gmail)',
+  '来自 Google Cloud 的 OAuth 客户端 ID': 'OAuth client ID from Google Cloud',
+  'Google Client Secret (Gmail 用，当前: {v})': 'Google Client Secret (for Gmail, current: {v})',
+  '留空不修改': 'Leave blank to keep',
+  'Gmail 换 token 必须带 Client Secret（Google 的要求），所有 Gmail 账号共用这一份。':
+    'Gmail token refresh requires a Client Secret (Google requirement); all Gmail accounts share this one.',
   '草稿': 'Drafts',
   '已发送邮件': 'Sent Items',
   '存档': 'Archive',
@@ -419,6 +431,7 @@ var SERVER_EN = {
   // External API (import / inventory)
   '对外 API 未启用：请在「系统设置」生成 API Key': 'External API is off: generate an API key in Settings',
   'API Key 无效': 'Invalid API key',
+  '邮箱认证失败': 'Mailbox authentication failed',
   '缺少 email 参数': 'Missing the email parameter',
   'Token 获取失败': 'Failed to obtain a token',
   '请求体不是合法 JSON': 'Request body is not valid JSON',

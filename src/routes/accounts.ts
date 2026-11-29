@@ -3,11 +3,17 @@ import type { Env, AccountRow } from '../types';
 import { query, first, run, batchRun, chunk, D1_MAX_BOUND_PARAMS } from '../db';
 import { ok, badRequest, notFound } from '../response';
 import { maskToken, isValidEmail } from '../utils/validation';
-import { getAccessToken } from '../graph';
+import { acquireToken } from '../token';
 import { parseAccountPayload, MAX_IMPORT_ITEMS } from '../utils/accountImport';
 import { importAccounts, resolveGroupId } from '../importAccounts';
 
 const accounts = new Hono<{ Bindings: Env }>();
+
+// Provider is fixed at creation time: a Gmail refresh_token is useless against
+// Microsoft and vice versa, so converting an existing row would just break it.
+function normalizeProvider(value: unknown): 'microsoft' | 'google' {
+  return value === 'google' ? 'google' : 'microsoft';
+}
 
 // Mask account for list responses
 function safeAccount(acc: AccountRow) {
@@ -19,6 +25,7 @@ function safeAccount(acc: AccountRow) {
     group_id: acc.group_id,
     remark: acc.remark,
     status: acc.status,
+    provider: acc.provider || 'microsoft',
     created_at: acc.created_at,
     updated_at: acc.updated_at,
   };
@@ -100,6 +107,7 @@ accounts.post('/', async (c) => {
     password?: string;
     group_id?: number;
     remark?: string;
+    provider?: string;
   };
 
   // undefined → default group, without spending a query to look it up
@@ -150,11 +158,13 @@ accounts.post('/', async (c) => {
     return badRequest('邮箱格式不正确');
   }
 
+  const provider = normalizeProvider(body.provider);
+
   try {
     const result = await run(
       c.env.DB,
-      'INSERT INTO accounts (email, password, client_id, refresh_token, group_id, remark) VALUES (?, ?, ?, ?, ?, ?)',
-      [email, body.password ?? '', clientId, refreshToken, groupId, body.remark ?? '']
+      'INSERT INTO accounts (email, password, client_id, refresh_token, group_id, remark, provider) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [email, body.password ?? '', clientId, refreshToken, groupId, body.remark ?? '', provider]
     );
     return ok({ id: result.meta.last_row_id }, '账号添加成功');
   } catch {
@@ -298,6 +308,7 @@ accounts.get('/:id', async (c) => {
     group_id: acc.group_id,
     remark: acc.remark,
     status: acc.status,
+    provider: acc.provider || 'microsoft',
     has_password: Boolean(acc.password),
     created_at: acc.created_at,
     updated_at: acc.updated_at,
@@ -400,7 +411,7 @@ accounts.post('/:id/test', async (c) => {
   const acc = await first<AccountRow>(c.env.DB, 'SELECT * FROM accounts WHERE id = ?', [id]);
   if (!acc) return notFound('账号不存在');
 
-  const result = await getAccessToken(acc.client_id, acc.refresh_token);
+  const result = await acquireToken(c.env.DB, acc);
 
   if (result.token) {
     // Auto-save rotated refresh_token + mark active
