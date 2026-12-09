@@ -4,6 +4,19 @@ import { maskToken } from './utils/validation';
 const TOKEN_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 
+// Refresh tokens must be redeemed with scopes that match what was consented.
+// `.default` asks Entra for "everything this app was granted", which returns
+// AADSTS90023 ("No applicable permissions were found for this user") for tokens
+// whose original consent used named scopes — the norm for purchased accounts,
+// where the supplier authorized an IMAP-only app. Named scopes match exactly, so
+// they are tried first and `.default` is kept as a fallback for older tokens.
+const NAMED_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite offline_access';
+const DEFAULT_SCOPE = 'https://graph.microsoft.com/.default';
+
+// Entra error codes/messages that mean "wrong scope shape" rather than
+// "the token is dead", so the other scope shape is worth trying.
+const SCOPE_MISMATCH = /AADSTS90023|AADSTS70000|invalid_scope|invalid_grant/i;
+
 // Graph caps $top at 50. The aggregated (inbox + junk) view merges two folder
 // listings client-side, so it can only ever reach the newest 50 of each.
 const GRAPH_PAGE_MAX = 50;
@@ -13,6 +26,58 @@ export interface GraphError {
   message: string;
 }
 
+interface TokenAttempt {
+  token?: string;
+  newRefreshToken?: string;
+  error?: GraphError;
+}
+
+async function requestToken(
+  clientId: string,
+  refreshToken: string,
+  scope: string
+): Promise<TokenAttempt> {
+  const body = new URLSearchParams({
+    client_id: clientId,
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+    scope,
+  });
+
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as Record<string, string>;
+    const raw = err.error_description
+      ? sanitizeErrorMessage(err.error_description)
+      : `Token request failed with status ${res.status}`;
+    return { error: { code: err.error || 'TOKEN_FAILED', message: raw } };
+  }
+
+  const data = (await res.json()) as GraphTokenResponse;
+  return { token: data.access_token, newRefreshToken: data.refresh_token };
+}
+
+// Turn the raw Entra text into something actionable in the panel
+function explain(value: TokenAttempt): TokenAttempt {
+  const msg = value.error?.message ?? '';
+  if (msg.includes('AADSTS90023')) {
+    return {
+      error: {
+        code: 'SCOPE_MISMATCH',
+        message:
+          `${msg}\n该 refresh_token 没有 Graph 邮件权限（购买的账号常见：授权时只给了 IMAP 权限）。` +
+          '请在面板里「编辑账号 → 重新授权」，用 Thunderbird Client ID 走一次 Graph 授权。',
+      },
+    };
+  }
+  return value;
+}
+
 // Get access token using refresh_token via Graph endpoint
 // Returns new_refresh_token when Microsoft issues a rotated token
 export async function getAccessToken(
@@ -20,36 +85,17 @@ export async function getAccessToken(
   refreshToken: string
 ): Promise<{ token?: string; newRefreshToken?: string; error?: GraphError }> {
   try {
-    const body = new URLSearchParams({
-      client_id: clientId,
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      scope: 'https://graph.microsoft.com/.default',
-    });
+    const first = await requestToken(clientId, refreshToken, NAMED_SCOPE);
+    if (first.token) return first;
 
-    const res = await fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-
-    if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as Record<string, string>;
-      return {
-        error: {
-          code: err.error || 'TOKEN_FAILED',
-          message: err.error_description
-            ? sanitizeErrorMessage(err.error_description)
-            : `Token request failed with status ${res.status}`,
-        },
-      };
+    // Only retry when the failure looks scope-related; a dead token will fail
+    // both ways and we want to keep the subrequest cost down otherwise.
+    if (SCOPE_MISMATCH.test(`${first.error?.code ?? ''} ${first.error?.message ?? ''}`)) {
+      const second = await requestToken(clientId, refreshToken, DEFAULT_SCOPE);
+      if (second.token) return second;
+      return explain(first);
     }
-
-    const data = (await res.json()) as GraphTokenResponse;
-    return {
-      token: data.access_token,
-      newRefreshToken: data.refresh_token,
-    };
+    return explain(first);
   } catch (e) {
     return {
       error: {

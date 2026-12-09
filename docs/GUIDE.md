@@ -779,6 +779,21 @@ Gmail 属于受限权限（restricted scope），正式发布理论上要 Google
 这是故意的：远程图片会被用来做追踪像素，泄露你什么时候打开、从哪个 IP 打开。
 邮件正文上方有一条提示，点 **「显示图片 (N)」** 就会加载。
 
+### `AADSTS90023: No applicable permissions were found for this user`
+
+换 token 时微软返回这条，账号直接被标成 `error`。
+
+**原因**：这个 refresh_token 授权时用的是**具名权限**（或只有 IMAP 权限的应用），
+而旧版代码换 token 时发的是 `.default`——它的含义是「把这个应用已获授予的权限全给我」，
+两边对不上，Entra 就报 90023。**购买的账号**基本都是这个情况。
+
+**已修复**：换 token 改为先用具名权限 `Mail.ReadWrite offline_access`（与授权时一致），
+失败再退回 `.default`；仍失败时面板会直接提示「该 refresh_token 没有 Graph 邮件权限」。
+
+**你还需要做的**：重新部署后，对这种账号点「编辑账号 → 重新授权」。
+因为如果它的 refresh_token 本身只有 IMAP 权限，换什么 scope 都取不到 Graph 数据，
+只有重新授权拿一个新 token 才能读邮件。
+
 ### `invalid_grant` / `grant is expired`
 
 Token 已过期。编辑账号 → 点"重新授权此邮箱"获取新 token。
