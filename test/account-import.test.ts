@@ -280,6 +280,28 @@ describe('POST /api/accounts (cookie-auth batch import)', () => {
     expect(json.message).toContain('成功添加 1 个账号');
   });
 
+  // Re-importing accounts that already exist is a no-op, not a failure: answering
+  // 400 made the panel pop a red error for it.
+  it('reports a duplicates-only import as success', async () => {
+    const accounts = (await import('../src/routes/accounts')).default;
+    const { db } = createImportDB({ existing: ['a@b.com'] });
+    const res = await accounts.request(
+      '/',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_string: 'a@b.com----p----c----r' }),
+      },
+      { DB: db } as any
+    );
+    const json = (await res.json()) as any;
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.data).toMatchObject({ added: 0, duplicated: 1 });
+    expect(json.message).toContain('没有新增');
+  });
+
   it('explains why nothing was added', async () => {
     const accounts = (await import('../src/routes/accounts')).default;
     const { db } = createImportDB();

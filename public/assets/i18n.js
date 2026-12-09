@@ -451,6 +451,8 @@ function importReasonEn(reason) {
   }
   var dup = /^同一请求内邮箱重复（第 (\d+) 行已包含）$/.exec(reason);
   if (dup) return 'duplicate inside this request (already on line ' + dup[1] + ')';
+  var lineNo = /^第 (\d+) 行：([\s\S]*)$/.exec(reason);
+  if (lineNo) return 'line ' + lineNo[1] + ': ' + importReasonEn(lineNo[2]);
   if (reason === '该邮箱已存在') return 'this email already exists';
   if (reason === '邮箱均已存在') return 'all emails already exist';
   if (reason === '邮箱格式不正确') return 'invalid email format';
@@ -504,9 +506,10 @@ var SERVER_EN_PATTERNS = [
       .replace(/，/g, ', ');
     return s + ' (' + tail + ')';
   }],
-  [/^没有新账号被添加(?:(?:：|（)(.*?)[）]?)?$/, function (m, detail) {
+  [/^没有新账号被添加(?:(?:：|（|——)([\s\S]*?)[）]?)?$/, function (m, detail) {
     return 'No new accounts were added' + (detail ? ': ' + importReasonEn(detail) : '');
   }],
+  [/^没有新增：这 (\d+) 个账号都已经在列表里了$/, 'Nothing new: those $1 accounts are already in the list'],
   [/^已导入 (\d+) 条(?:，重复 (\d+) 条)?(?:，无效 (\d+) 条)?$/, function (m, ok, dup, bad) {
     var s = 'Imported ' + ok;
     if (dup) s += ', ' + dup + ' duplicate';

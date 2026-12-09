@@ -139,11 +139,26 @@ accounts.post('/', async (c) => {
       );
     }
 
-    // Nothing imported: surface the first concrete reason instead of a vague hint
-    const firstInvalid = result.results.find((r) => r.status === 'invalid');
-    return badRequest(
-      `没有新账号被添加${firstInvalid?.reason ? `：${firstInvalid.reason}` : '（邮箱均已存在）'}`
-    );
+    // Nothing imported. Re-importing accounts that are already stored is a
+    // no-op, not a failure — answering 400 here made the UI show a red error for
+    // what is really "nothing to do".
+    if (result.duplicated > 0 && result.invalid === 0) {
+      return ok(
+        {
+          added: 0,
+          duplicated: result.duplicated,
+          invalid: 0,
+          results: result.results,
+        },
+        `没有新增：这 ${result.duplicated} 个账号都已经在列表里了`
+      );
+    }
+
+    // Genuinely unusable input: name the first few offending lines so the user
+    // can fix them instead of re-reading the whole paste.
+    const invalidRows = result.results.filter((r) => r.status === 'invalid').slice(0, 3);
+    const reasons = invalidRows.map((r) => `第 ${r.line} 行：${r.reason}`).join('；');
+    return badRequest(`没有新账号被添加${reasons ? `——${reasons}` : ''}`);
   }
 
   // Single add mode
