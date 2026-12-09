@@ -794,6 +794,27 @@ Gmail 属于受限权限（restricted scope），正式发布理论上要 Google
 因为如果它的 refresh_token 本身只有 IMAP 权限，换什么 scope 都取不到 Graph 数据，
 只有重新授权拿一个新 token 才能读邮件。
 
+### 能不能用密码换 token？（不能）
+
+微软已经关闭了个人账号的 **ROPC（密码模式）**：
+
+| 端点 | 结果 |
+|------|------|
+| `/consumers` + `grant_type=password` | `AADSTS70003: grant_type 无效` |
+| `/common` + `grant_type=password` | `AADSTS9001023: 该 grant type 不支持 /common 或 /consumers，请改用 /organizations` |
+| `/organizations` + 密码 | `AADSTS50034: 账号不在该目录`（个人账号不属于任何组织租户） |
+
+MSAL 里对应的错误枚举就叫 `RopcDoesNotSupportMsaAccounts`。
+**所以「拿密码换 refresh_token」对 hotmail/outlook 个人账号没有 API 路径。**
+
+设备码流程（`/consumers/oauth2/v2.0/devicecode` + `https://www.microsoft.com/link`）仍然可用，
+但新 IP / 新设备登录会触发风控，要求把验证码发到该账号的**恢复邮箱**或手机。
+恢复邮箱不在手上就过不去；而且同一 IP 连续登录大量账号会触发更大范围的拦截甚至锁号。
+
+**结论**：能拿到的 token 只能来自①现成的 refresh_token ②人工逐个登录（含验证码）。
+先用 `node tools/ms-account-tool.mjs --check accounts.txt` 把现成 token 过一遍，
+比盲目登录安全得多——它只读不写，不可能触发锁号。
+
 ### `AADSTS70000: The user could not be authenticated as the grant is expired`
 
 意思是**这个 refresh_token 已经作废，必须重新登录授权**（不是权限问题）。
