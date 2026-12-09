@@ -75,15 +75,32 @@ describe('getAccessToken scopes', () => {
     expect(res.error?.message).toContain('重新授权');
   });
 
-  it('does not spend a second request on a dead token', async () => {
+  // A dead grant cannot be fixed by changing scope, so it must not trigger the
+  // fallback request (shared/purchased accounts hit this constantly).
+  it('does not spend a second request on a dead grant', async () => {
     const scopes = stubTokenEndpoint(() =>
-      fail('invalid_grant', "AADSTS50173: The provided grant has expired.")
+      fail('invalid_grant', 'AADSTS70000: The user could not be authenticated as the grant is expired. The user must sign in again.')
     );
 
     const res = await getAccessToken('cid', 'rt');
-    expect(res.error).toBeDefined();
-    // invalid_grant is scope-shaped per the retry rule, so one retry is expected…
-    expect(scopes.length).toBeLessThanOrEqual(2);
+    expect(scopes).toHaveLength(1);
+    expect(res.error?.code).toBe('GRANT_EXPIRED');
+    expect(res.error?.message).toContain('AADSTS70000');
+    expect(res.error?.message).toContain('重新授权');
+  });
+
+  it('treats a revoked grant the same way', async () => {
+    stubTokenEndpoint(() => fail('invalid_grant', 'AADSTS50173: The provided grant has expired due to it being revoked.'));
+    const res = await getAccessToken('cid', 'rt');
+    expect(res.error?.code).toBe('GRANT_EXPIRED');
+  });
+
+  it('still retries once when consent is missing (scope-shaped)', async () => {
+    const scopes = stubTokenEndpoint((scope) =>
+      scope.includes('Mail.ReadWrite') ? fail('invalid_request', 'AADSTS65001: The user or administrator has not consented to use the application.') : ok('at-9')
+    );
+    await expect(getAccessToken('cid', 'rt')).resolves.toMatchObject({ token: 'at-9' });
+    expect(scopes).toHaveLength(2);
   });
 
   it('reports network failures without throwing', async () => {

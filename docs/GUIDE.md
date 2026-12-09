@@ -794,6 +794,26 @@ Gmail 属于受限权限（restricted scope），正式发布理论上要 Google
 因为如果它的 refresh_token 本身只有 IMAP 权限，换什么 scope 都取不到 Graph 数据，
 只有重新授权拿一个新 token 才能读邮件。
 
+### `AADSTS70000: The user could not be authenticated as the grant is expired`
+
+意思是**这个 refresh_token 已经作废，必须重新登录授权**（不是权限问题）。
+
+常见的作废原因：
+
+| 原因 | 说明 |
+|------|------|
+| 账号被改密码 | 所有旧 refresh_token 立刻失效 |
+| **别人重新授权过** | 共享号/购买的号最常见：别人用别的工具登过，旧 grant 被顶掉 |
+| 退出所有设备 / 撤销应用授权 | <https://myaccount.google.com/permissions> 类似的位置在微软账号里 |
+| 长期未使用 | 个人账号的 grant 有滑动过期窗口 |
+| 微软风控 | 判定异常登录时作废 |
+
+**处理**：面板里「编辑账号 → 重新授权」。换 scope、改 Client ID 都不会有用——
+token 已经死了，只能重新拿一个。
+
+> 共享分组里这类报错会反复出现。建议定期对整组点一次「批量测试」，
+> 把状态变成 `error` 的号集中重新授权，比满篇红字再去逐个翻要省事。
+
 ### `invalid_grant` / `grant is expired`
 
 Token 已过期。编辑账号 → 点"重新授权此邮箱"获取新 token。

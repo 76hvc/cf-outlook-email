@@ -13,9 +13,14 @@ const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 const NAMED_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite offline_access';
 const DEFAULT_SCOPE = 'https://graph.microsoft.com/.default';
 
-// Entra error codes/messages that mean "wrong scope shape" rather than
-// "the token is dead", so the other scope shape is worth trying.
-const SCOPE_MISMATCH = /AADSTS90023|AADSTS70000|invalid_scope|invalid_grant/i;
+// Entra codes that mean "the scope shape was wrong", so trying the other shape
+// can help. Note what is NOT here: AADSTS70000/50173/70008 mean the grant itself
+// is dead (password changed, someone else re-authorized, long idle), which no
+// scope can fix — retrying would just burn a subrequest.
+const SCOPE_MISMATCH = /AADSTS90023|AADSTS65001|invalid_scope/i;
+
+// The grant is gone: the account must be authorized again.
+const GRANT_DEAD = /AADSTS70000|AADSTS70008|AADSTS50173|AADSTS50158|AADSTS50078/i;
 
 // Graph caps $top at 50. The aggregated (inbox + junk) view merges two folder
 // listings client-side, so it can only ever reach the newest 50 of each.
@@ -65,6 +70,7 @@ async function requestToken(
 // Turn the raw Entra text into something actionable in the panel
 function explain(value: TokenAttempt): TokenAttempt {
   const msg = value.error?.message ?? '';
+
   if (msg.includes('AADSTS90023')) {
     return {
       error: {
@@ -75,6 +81,18 @@ function explain(value: TokenAttempt): TokenAttempt {
       },
     };
   }
+
+  if (GRANT_DEAD.test(msg)) {
+    return {
+      error: {
+        code: 'GRANT_EXPIRED',
+        message:
+          `${msg}\n该账号的授权已失效（常见原因：账号被改密码、别人用其他工具重新授权过、或长时间未使用被回收）。` +
+          '这不是权限问题，换 scope 也没用——请「编辑账号 → 重新授权」拿一个新的 refresh_token。',
+      },
+    };
+  }
+
   return value;
 }
 
